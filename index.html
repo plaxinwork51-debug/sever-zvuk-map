@@ -9,7 +9,7 @@ ym(113159232, 'init', {ssr:true, webvisor:true, clickmap:true, referrer: documen
 <noscript><div><img src="https://mc.yandex.ru/watch/113159232" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
 <!-- /Yandex.Metrika counter -->
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Карта заведений Мурманска · Северный Звук</title>
 <style>/* required styles */
 
@@ -728,7 +728,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   .legbtn:active{transform:scale(.97);}
 
   /* поиск */
-  .search{position:absolute;top:62px;left:14px;z-index:1001;width:250px;}
+  .search{position:absolute;top:62px;left:14px;z-index:1001;width:250px;pointer-events:auto;}
   .search input{width:100%;background:rgba(21,23,26,.94);border:1px solid var(--line);border-radius:12px;
        padding:9px 13px;color:var(--ink);font-size:13px;outline:none;backdrop-filter:blur(6px);
        transition:border-color .18s ease;font-family:inherit;}
@@ -789,15 +789,22 @@ svg.leaflet-image-layer.leaflet-interactive path {
   .leaflet-bar a{background:var(--panel);color:var(--ink);border-bottom-color:var(--line);}
   .leaflet-bar a:hover{background:#1d2024;}
   @media(max-width:680px){
-    .hdr{gap:10px;padding:10px 12px;}
-    .hdr .logo{height:34px;}
+    .hdr{display:grid;grid-template-columns: auto minmax(0,1fr) minmax(0,1fr);gap:8px;
+      padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left));}
+    .hdr .logo{height:34px;grid-column:1;grid-row:1;}
+    .hdr>.ttl{grid-column:2/-1;grid-row:1;}
     .hdr .ttl span{display:none;}
-    .hdr .links a{padding:4px 9px;}
+    .hdr .sp,.hdr .links{display:none;}
+    .hdr .ctawrap{grid-column:1/3;grid-row:2;}
+    .hdr .add-point{grid-column:3;grid-row:2;}
+    .hdr .cta{display:flex;align-items:center;justify-content:center;min-height:48px;
+      padding:5px 8px;text-align:center;white-space:normal;}
+    .ctamenu{left:0;right:auto;}
     .legend{bottom:42px;left:10px;padding:9px 11px;max-width:calc(100vw - 20px);}
     .legend .row{font-size:12px;}
     .legbtn{bottom:42px;left:10px;}
-    .search{top:56px;left:10px;right:10px;width:auto;}
-    .hdr .links{display:none;}
+    .search{position:relative;inset:auto;grid-column:1/-1;grid-row:3;width:auto;}
+    .search input{min-height:48px;font-size:16px;}
   }
 </style>
 </head>
@@ -816,13 +823,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
       <a href="https://vk.com/severzvyk" target="_blank" rel="noopener">ВКонтакте</a>
     </div>
   </div>
-  <a class="cta" href="https://t.me/plxn_51" target="_blank" rel="noopener" style="background:transparent;color:var(--ink);border-color:rgba(72,200,255,.35);box-shadow:none" title="Нашли место, которого нет на карте? Напишите, добавим">➕ Добавить точку</a>
+  <a class="cta add-point" href="https://t.me/plxn_51" target="_blank" rel="noopener" style="background:transparent;color:var(--ink);border-color:rgba(72,200,255,.35);box-shadow:none" title="Нашли место, которого нет на карте? Напишите, добавим">➕ Добавить точку</a>
   <div class="links" id="szlinks"></div>
-</div>
-
-<div class="search">
-  <input id="q" type="search" placeholder="Поиск по названию" autocomplete="off">
-  <div class="sres" id="sres"></div>
+  <div class="search">
+    <input id="q" type="search" placeholder="Поиск по названию или адресу" aria-label="Поиск по названию или адресу" autocomplete="off">
+    <div class="sres" id="sres"></div>
+  </div>
 </div>
 
 <div class="legend" id="legend">
@@ -874,25 +880,30 @@ MARKERS.forEach(m=>{
 });
 
 const legend=document.getElementById('legend');
+const categoryRows={};
+function setCategoryVisible(k, visible){
+  if(visible) map.addLayer(groups[k]);
+  else map.removeLayer(groups[k]);
+  categoryRows[k].classList.toggle('off',!visible);
+}
 for(const k in CATS){
   const [label,color,emoji]=CATS[k];
   const row=document.createElement('div');row.className='row';
+  categoryRows[k]=row;
   row.innerHTML=`<span class="chip eye" title="показать или скрыть на карте"><img src="${D.icons[k]}" alt=""></span>`+
     `<span>${label}</span><span class="arw">▶</span><span class="cnt">${counts[k]||0}</span>`;
   const names=document.createElement('div');names.className='names';
   (byCat[k]||[]).slice().sort((a,b)=>a.name.localeCompare(b.name,'ru')).forEach(m=>{
     const a=document.createElement('a');a.href='#';a.textContent=m.name;
     a.onclick=(e)=>{e.preventDefault();
-      if(!map.hasLayer(groups[k])){map.addLayer(groups[k]);row.classList.remove('off');}
+      setCategoryVisible(k,true);
       map.flyTo([m.lat,m.lon],16,{duration:.6});
       setTimeout(()=>pins[m.name].openPopup(),650);};
     names.appendChild(a);
   });
   // клик по кружку с иконкой скрывает или показывает категорию
   row.querySelector('.eye').onclick=(e)=>{e.stopPropagation();
-    const on=map.hasLayer(groups[k]);
-    if(on){map.removeLayer(groups[k]);row.classList.add('off');}
-    else{map.addLayer(groups[k]);row.classList.remove('off');}};
+    setCategoryVisible(k,!map.hasLayer(groups[k]));};
   // клик по строке разворачивает список заведений
   row.onclick=()=>{const open=names.classList.toggle('open');row.classList.toggle('exp',open);};
   legend.appendChild(row);legend.appendChild(names);
@@ -912,7 +923,7 @@ if(window.matchMedia('(max-width:680px)').matches) foldLegend(true);
 const q=document.getElementById('q'), sres=document.getElementById('sres');
 function goTo(m){
   const cat=m.cat;
-  if(!map.hasLayer(groups[cat])) map.addLayer(groups[cat]);
+  setCategoryVisible(cat,true);
   map.flyTo([m.lat,m.lon],16,{duration:.6});
   setTimeout(()=>pins[m.name].openPopup(),650);
   sres.classList.remove('open'); q.blur();
